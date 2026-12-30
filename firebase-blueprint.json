@@ -1,0 +1,557 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted marker document granting Admin role privileges to a specific Firebase Auth UID. Managed strictly outside client writes.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 150,
+          "description": "Verified email address of the admin user."
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["email", "grantedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile and role metadata for a registered FarmGuard user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication UID matching the document ID."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "User full display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 150,
+          "description": "User email address."
+        },
+        "mobile": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^$|^[+0-9\\s\\-]{7,20}$",
+          "description": "Optional mobile phone number."
+        },
+        "village": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Village or city name."
+        },
+        "state": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "State name."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["farmer", "admin"],
+          "description": "Access role. Public registration always assigns farmer."
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["active", "suspended"],
+          "description": "Account status managed by admins."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "te", "hi"],
+          "description": "Preferred interface language."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "email",
+        "mobile",
+        "village",
+        "state",
+        "role",
+        "accountStatus",
+        "language",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FarmState": {
+      "title": "FarmState",
+      "description": "Current monitoring snapshot and dashboard preferences for a single farmer.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["demo", "hardware"]
+        },
+        "soundMuted": {
+          "type": "boolean"
+        },
+        "moisturePct": {
+          "type": "integer"
+        },
+        "rainDetected": {
+          "type": "boolean"
+        },
+        "rainRateMmHr": {
+          "type": "number"
+        },
+        "animalDetected": {
+          "type": "boolean"
+        },
+        "detectedAnimal": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "detectedZone": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "lastAnimalAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "lastRainAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "source": {
+          "type": "string",
+          "enum": ["DEMO", "HARDWARE"]
+        },
+        "hardwareConnected": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "mode",
+        "soundMuted",
+        "moisturePct",
+        "rainDetected",
+        "rainRateMmHr",
+        "animalDetected",
+        "detectedAnimal",
+        "detectedZone",
+        "lastAnimalAt",
+        "lastRainAt",
+        "source",
+        "hardwareConnected",
+        "updatedAt"
+      ]
+    },
+    "AlertRecord": {
+      "title": "AlertRecord",
+      "description": "Timestamped farm monitoring alert owned by a single user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["animal", "rain", "soil", "security"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "acknowledged": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["DEMO", "HARDWARE"]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["normal", "warning", "danger"]
+        },
+        "animalType": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "zone": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "type",
+        "title",
+        "description",
+        "timestamp",
+        "acknowledged",
+        "source",
+        "severity",
+        "animalType",
+        "zone",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DiseaseReport": {
+      "title": "DiseaseReport",
+      "description": "AI crop disease screening report stored privately for a farmer.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "analyzedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "cropHint": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "cropName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "diseaseName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "isHealthy": {
+          "type": "boolean"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["None", "Low", "Medium", "High"]
+        },
+        "confidencePct": {
+          "type": "integer"
+        },
+        "summaryExplanation": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "symptoms": {
+          "type": "array",
+          "description": "Up to 8 visible symptom strings."
+        },
+        "immediateActions": {
+          "type": "array",
+          "description": "Up to 6 immediate action strings."
+        },
+        "cropCare": {
+          "type": "array",
+          "description": "Up to 6 crop care strings."
+        },
+        "preventionMethods": {
+          "type": "array",
+          "description": "Up to 6 prevention strings."
+        },
+        "whenToContactExpert": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "disclaimer": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "thumbnailDataUrl": {
+          "type": "string",
+          "maxLength": 90000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "analyzedAt",
+        "cropHint",
+        "cropName",
+        "diseaseName",
+        "isHealthy",
+        "severity",
+        "confidencePct",
+        "summaryExplanation",
+        "symptoms",
+        "immediateActions",
+        "cropCare",
+        "preventionMethods",
+        "whenToContactExpert",
+        "disclaimer",
+        "thumbnailDataUrl",
+        "createdAt"
+      ]
+    },
+    "SystemActivity": {
+      "title": "SystemActivity",
+      "description": "Append-only system activity audit log visible exclusively to administrators.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "REGISTER",
+            "LOGIN",
+            "LOGOUT",
+            "PROFILE_UPDATE",
+            "DISEASE_SCAN",
+            "ALERT_CREATED",
+            "FARM_PLAN_SAVED",
+            "ACCOUNT_STATUS_CHANGE",
+            "ROLE_CHANGE"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["actorUid", "actorName", "action", "detail", "createdAt"]
+    },
+    "FarmPlan": {
+      "title": "FarmPlan",
+      "description": "Saved integrated farm land plan owned privately by a single farmer.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "totalAreaAcres": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["acres", "cents", "hectares", "sqft"]
+        },
+        "shape": {
+          "type": "string",
+          "enum": ["rectangle", "square", "irregular"]
+        },
+        "planTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "generatedBy": {
+          "type": "string",
+          "enum": ["gemini-ai", "rule-based"]
+        },
+        "input": {
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "totalAreaAcres",
+        "unit",
+        "shape",
+        "planTitle",
+        "generatedBy",
+        "input",
+        "result",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Private conversation message between a farmer and FarmGuard AI.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "te"]
+        },
+        "followUps": {
+          "type": "array",
+          "description": "Up to 5 suggested follow-up prompts."
+        },
+        "suggestedPageIds": {
+          "type": "array",
+          "description": "Up to 5 related FarmGuard page IDs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "role",
+        "content",
+        "language",
+        "followUps",
+        "suggestedPageIds",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin allowlist. Client writes are disabled."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles and role records."
+    },
+    "/users/{uid}/farmState/{stateId}": {
+      "schema": { "$ref": "#/entities/FarmState" },
+      "description": "Current monitoring state document ('current') per user."
+    },
+    "/users/{uid}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/AlertRecord" },
+      "description": "Private timestamped alert logs per user."
+    },
+    "/users/{uid}/diseaseReports/{reportId}": {
+      "schema": { "$ref": "#/entities/DiseaseReport" },
+      "description": "Private AI crop disease analysis reports per user."
+    },
+    "/users/{uid}/farmPlans/{planId}": {
+      "schema": { "$ref": "#/entities/FarmPlan" },
+      "description": "Private saved integrated farm land plans per user."
+    },
+    "/users/{uid}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Private FarmGuard AI chat history per user."
+    },
+    "/systemActivity/{eventId}": {
+      "schema": { "$ref": "#/entities/SystemActivity" },
+      "description": "Append-only audit trail readable only by Admins."
+    }
+  }
+}

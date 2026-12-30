@@ -1,0 +1,423 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == '249xa05209@gprec.ac.in' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isActiveUser(uid) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.accountStatus == 'active';
+    }
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 300));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUser(data) {
+      return data.keys().hasAll([
+        'uid', 'fullName', 'email', 'mobile', 'village', 'state',
+        'role', 'accountStatus', 'language', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'fullName', 'email', 'mobile', 'village', 'state',
+        'role', 'accountStatus', 'language', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && isBoundedString(data.fullName, 2, 100)
+      && isBoundedString(data.email, 5, 150)
+      && isBoundedString(data.mobile, 0, 20)
+      && data.mobile.matches('^$|^[+0-9\\s\\-]{7,20}$')
+      && isBoundedString(data.village, 0, 100)
+      && isBoundedString(data.state, 0, 80)
+      && data.role in ['farmer', 'admin']
+      && data.accountStatus in ['active', 'suspended']
+      && data.language in ['en', 'te', 'hi']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidFarmState(data) {
+      return data.keys().hasAll([
+        'ownerId', 'mode', 'soundMuted', 'moisturePct', 'rainDetected',
+        'rainRateMmHr', 'animalDetected', 'detectedAnimal', 'detectedZone',
+        'lastAnimalAt', 'lastRainAt', 'source', 'hardwareConnected', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'mode', 'soundMuted', 'moisturePct', 'rainDetected',
+        'rainRateMmHr', 'animalDetected', 'detectedAnimal', 'detectedZone',
+        'lastAnimalAt', 'lastRainAt', 'source', 'hardwareConnected', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.mode in ['demo', 'hardware']
+      && data.soundMuted is bool
+      && data.moisturePct is int && data.moisturePct >= 0 && data.moisturePct <= 100
+      && data.rainDetected is bool
+      && data.rainRateMmHr is number && data.rainRateMmHr >= 0 && data.rainRateMmHr <= 500
+      && data.animalDetected is bool
+      && isBoundedString(data.detectedAnimal, 0, 40)
+      && isBoundedString(data.detectedZone, 0, 100)
+      && isBoundedString(data.lastAnimalAt, 0, 40)
+      && isBoundedString(data.lastRainAt, 0, 40)
+      && data.source in ['DEMO', 'HARDWARE']
+      && data.hardwareConnected is bool
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAlert(data) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'type', 'title', 'description', 'timestamp',
+        'acknowledged', 'source', 'severity', 'animalType', 'zone',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'ownerId', 'type', 'title', 'description', 'timestamp',
+        'acknowledged', 'source', 'severity', 'animalType', 'zone',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.ownerId)
+      && data.type in ['animal', 'rain', 'soil', 'security']
+      && isBoundedString(data.title, 1, 160)
+      && isBoundedString(data.description, 0, 500)
+      && isBoundedString(data.timestamp, 0, 40)
+      && data.acknowledged is bool
+      && data.source in ['DEMO', 'HARDWARE']
+      && data.severity in ['normal', 'warning', 'danger']
+      && isBoundedString(data.animalType, 0, 40)
+      && isBoundedString(data.zone, 0, 100)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidDiseaseReport(data) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'analyzedAt', 'cropHint', 'cropName', 'diseaseName',
+        'isHealthy', 'severity', 'confidencePct', 'summaryExplanation',
+        'symptoms', 'immediateActions', 'cropCare', 'preventionMethods',
+        'whenToContactExpert', 'disclaimer', 'thumbnailDataUrl', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'ownerId', 'analyzedAt', 'cropHint', 'cropName', 'diseaseName',
+        'isHealthy', 'severity', 'confidencePct', 'summaryExplanation',
+        'symptoms', 'immediateActions', 'cropCare', 'preventionMethods',
+        'whenToContactExpert', 'disclaimer', 'thumbnailDataUrl', 'createdAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.ownerId)
+      && isBoundedString(data.analyzedAt, 0, 40)
+      && isBoundedString(data.cropHint, 0, 60)
+      && isBoundedString(data.cropName, 0, 100)
+      && isBoundedString(data.diseaseName, 0, 140)
+      && data.isHealthy is bool
+      && data.severity in ['None', 'Low', 'Medium', 'High']
+      && data.confidencePct is int && data.confidencePct >= 0 && data.confidencePct <= 100
+      && isBoundedString(data.summaryExplanation, 0, 800)
+      && isBoundedStringList(data.symptoms, 8)
+      && isBoundedStringList(data.immediateActions, 6)
+      && isBoundedStringList(data.cropCare, 6)
+      && isBoundedStringList(data.preventionMethods, 6)
+      && isBoundedString(data.whenToContactExpert, 0, 600)
+      && isBoundedString(data.disclaimer, 0, 600)
+      && isBoundedString(data.thumbnailDataUrl, 0, 90000)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidFarmPlan(data) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'name', 'totalAreaAcres', 'unit', 'shape',
+        'planTitle', 'generatedBy', 'input', 'result', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'ownerId', 'name', 'totalAreaAcres', 'unit', 'shape',
+        'planTitle', 'generatedBy', 'input', 'result', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.ownerId)
+      && isBoundedString(data.name, 1, 140)
+      && data.totalAreaAcres is number && data.totalAreaAcres > 0 && data.totalAreaAcres <= 50000
+      && data.unit in ['acres', 'cents', 'hectares', 'sqft']
+      && data.shape in ['rectangle', 'square', 'irregular']
+      && isBoundedString(data.planTitle, 1, 160)
+      && data.generatedBy in ['gemini-ai', 'rule-based']
+      && data.input is map && data.input.keys().size() <= 20
+      && data.result is map && data.result.keys().size() <= 16
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'role', 'content', 'language',
+        'followUps', 'suggestedPageIds', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'ownerId', 'role', 'content', 'language',
+        'followUps', 'suggestedPageIds', 'createdAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.ownerId)
+      && data.role in ['user', 'assistant']
+      && isBoundedString(data.content, 1, 4000)
+      && data.language in ['en', 'te']
+      && isBoundedStringList(data.followUps, 5)
+      && isBoundedStringList(data.suggestedPageIds, 5)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidActivity(data) {
+      return data.keys().hasAll(['actorUid', 'actorName', 'action', 'detail', 'createdAt'])
+      && data.keys().hasOnly(['actorUid', 'actorName', 'action', 'detail', 'createdAt'])
+      && isValidId(data.actorUid)
+      && isBoundedString(data.actorName, 1, 100)
+      && data.action in [
+        'REGISTER', 'LOGIN', 'LOGOUT', 'PROFILE_UPDATE',
+        'DISEASE_SCAN', 'ALERT_CREATED', 'FARM_PLAN_SAVED',
+        'ACCOUNT_STATUS_CHANGE', 'ROLE_CHANGE'
+      ]
+      && isBoundedString(data.detail, 0, 240)
+      && data.createdAt is timestamp;
+    }
+
+    // --- 1. Trusted Admin Allowlist (Zero Client Writes) ---
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // --- 2. User Profiles (Strict PII Isolation & Protected Roles) ---
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && isValidUser(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().accountStatus == 'active'
+        && (
+          (isOwner(uid) && incoming().role == 'farmer') ||
+          isAdmin()
+        );
+
+      allow update: if isSignedIn()
+        && isValidId(uid)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isOwner(uid)
+            && existing().accountStatus == 'active'
+            && incoming().role == existing().role
+            && incoming().accountStatus == existing().accountStatus
+            && incoming().email == existing().email
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'mobile', 'village', 'state', 'language', 'updatedAt'
+            ])
+          ) || (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'role', 'accountStatus', 'fullName', 'mobile', 'village', 'state', 'language', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(uid) && isAdmin();
+
+      // --- 3. User Farm State (Owner or Admin Read, Active Owner Write) ---
+      match /farmState/{stateId} {
+        allow get: if isValidId(uid) && isValidId(stateId) && stateId == 'current' && (isOwner(uid) || isAdmin());
+        allow list: if false;
+
+        allow create: if isSignedIn()
+          && isValidId(uid)
+          && isValidId(stateId)
+          && stateId == 'current'
+          && isValidFarmState(incoming())
+          && incoming().ownerId == uid
+          && incoming().updatedAt == request.time
+          && isOwner(uid)
+          && isActiveUser(uid);
+
+        allow update: if isSignedIn()
+          && isValidId(uid)
+          && isValidId(stateId)
+          && stateId == 'current'
+          && isValidFarmState(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && isOwner(uid)
+          && isActiveUser(uid)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'mode', 'soundMuted', 'moisturePct', 'rainDetected', 'rainRateMmHr',
+            'animalDetected', 'detectedAnimal', 'detectedZone', 'lastAnimalAt',
+            'lastRainAt', 'source', 'hardwareConnected', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(uid) && isValidId(stateId) && isAdmin();
+      }
+
+      // --- 4. User Private Alerts ---
+      match /alerts/{alertId} {
+        allow get: if isValidId(uid) && isValidId(alertId) && (isOwner(uid) || isAdmin());
+        allow list: if isSignedIn() && (
+          (request.auth.uid == uid && resource.data.ownerId == uid) ||
+          isAdmin()
+        );
+
+        allow create: if isSignedIn()
+          && isValidId(uid)
+          && isValidId(alertId)
+          && isValidAlert(incoming())
+          && incoming().id == alertId
+          && incoming().ownerId == uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isOwner(uid)
+          && isActiveUser(uid);
+
+        allow update: if isSignedIn()
+          && isValidId(uid)
+          && isValidId(alertId)
+          && isValidAlert(incoming())
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isOwner(uid)
+          && isActiveUser(uid)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['acknowledged', 'updatedAt']);
+
+        allow delete: if isValidId(uid) && isValidId(alertId) && ((isOwner(uid) && isActiveUser(uid)) || isAdmin());
+      }
+
+      // --- 5. User Private Disease Reports ---
+      match /diseaseReports/{reportId} {
+        allow get: if isValidId(uid) && isValidId(reportId) && (isOwner(uid) || isAdmin());
+        allow list: if isSignedIn() && (
+          (request.auth.uid == uid && resource.data.ownerId == uid) ||
+          isAdmin()
+        );
+
+        allow create: if isSignedIn()
+          && isValidId(uid)
+          && isValidId(reportId)
+          && isValidDiseaseReport(incoming())
+          && incoming().id == reportId
+          && incoming().ownerId == uid
+          && incoming().createdAt == request.time
+          && isOwner(uid)
+          && isActiveUser(uid);
+
+        allow update: if false;
+        allow delete: if isValidId(uid) && isValidId(reportId) && ((isOwner(uid) && isActiveUser(uid)) || isAdmin());
+      }
+
+      // --- 5b. User Private Saved Farm Plans ---
+      match /farmPlans/{planId} {
+        allow get: if isValidId(uid) && isValidId(planId) && (isOwner(uid) || isAdmin());
+        allow list: if isSignedIn() && (
+          (request.auth.uid == uid && resource.data.ownerId == uid) ||
+          isAdmin()
+        );
+
+        allow create: if isSignedIn()
+          && isValidId(uid)
+          && isValidId(planId)
+          && isValidFarmPlan(incoming())
+          && incoming().id == planId
+          && incoming().ownerId == uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isOwner(uid)
+          && isActiveUser(uid);
+
+        allow update: if isSignedIn()
+          && isValidId(uid)
+          && isValidId(planId)
+          && isValidFarmPlan(incoming())
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isOwner(uid)
+          && isActiveUser(uid)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'totalAreaAcres', 'unit', 'shape', 'planTitle',
+            'generatedBy', 'input', 'result', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(uid) && isValidId(planId) && ((isOwner(uid) && isActiveUser(uid)) || isAdmin());
+      }
+
+      // --- 5c. User Private AI Chat History ---
+      match /chatMessages/{messageId} {
+        allow get: if isValidId(uid) && isValidId(messageId) && (isOwner(uid) || isAdmin());
+        allow list: if isSignedIn() && (
+          (request.auth.uid == uid && resource.data.ownerId == uid) ||
+          isAdmin()
+        );
+
+        allow create: if isSignedIn()
+          && isValidId(uid)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && incoming().id == messageId
+          && incoming().ownerId == uid
+          && incoming().createdAt == request.time
+          && isOwner(uid)
+          && isActiveUser(uid);
+
+        allow update: if false;
+        allow delete: if isValidId(uid) && isValidId(messageId) && ((isOwner(uid) && isActiveUser(uid)) || isAdmin());
+      }
+    }
+
+    // --- 6. System Activity Audit Log (Append-Only, Admin Read) ---
+    match /systemActivity/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(eventId)
+        && isValidActivity(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isActiveUser(request.auth.uid);
+
+      allow update, delete: if false;
+    }
+  }
+}

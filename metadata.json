@@ -1,0 +1,6 @@
+{
+  "name": "FarmGuard – Smart Agriculture Protection System",
+  "description": "Smart agriculture protection dashboard and awareness platform for Indian farmers with soil moisture monitoring, rain detection, and animal intrusion alerts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
